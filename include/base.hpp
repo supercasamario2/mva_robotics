@@ -59,7 +59,7 @@ public:
     std::vector<std::pair<int, int>> findEdgesViaOverlaps();
     std::vector<std::pair<int, int>> findEdgesViaFullDimensionOverlaps() const;
     void setSolver(const drake::solvers::SolverInterface& solver);
-
+    void setSolverOptions(const drake::solvers::SolverOptions& solver_options);
 
     void setPaperOptions();
 };

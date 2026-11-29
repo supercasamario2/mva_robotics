@@ -215,6 +215,10 @@ void baseGCS::setSolver(const drake::solvers::SolverInterface& solver) {
     options.solver = &solver;
 }
 
+void baseGCS::setSolverOptions(const drake::solvers::SolverOptions& solver_options) {
+    options.solver_options = solver_options;
+}
+
 
 void baseGCS::setPaperOptions(){
     SolverOptions solver_options;
