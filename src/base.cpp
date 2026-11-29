@@ -13,7 +13,7 @@ CLASSE BaseGCS, TODO :
     findEdgesViaOverlaps : done
     findEdgesViaFullDimensionOverlaps : done
     findStartGoalEdges : done
-    setSolver : TODO
+    setSolver : done
     setSolverOptions : TODO
     setPaperSolverOptions : done
     setRoundingStrategy : TODO
@@ -210,6 +210,11 @@ std::vector<std::pair<int, int>> baseGCS::findEdgesViaFullDimensionOverlaps() co
     }
     return edges;
 }
+
+void baseGCS::setSolver(const drake::solvers::SolverInterface& solver) {
+    options.solver = &solver;
+}
+
 
 void baseGCS::setPaperOptions(){
     SolverOptions solver_options;

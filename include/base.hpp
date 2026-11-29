@@ -11,6 +11,7 @@
 #include "drake/solvers/common_solver_option.h"
 #include "drake/solvers/mosek_solver.h"
 #include "drake/solvers/gurobi_solver.h"
+#include "drake/solvers/solver_interface.h"
 
 using drake::geometry::optimization::HPolyhedron;
 using drake::geometry::optimization::GraphOfConvexSets;
@@ -57,6 +58,8 @@ public:
     std::vector<std::vector<int>> findStartGoalEdges(Eigen::VectorXd start, Eigen::VectorXd goal);
     std::vector<std::pair<int, int>> findEdgesViaOverlaps();
     std::vector<std::pair<int, int>> findEdgesViaFullDimensionOverlaps() const;
+    void setSolver(const drake::solvers::SolverInterface& solver);
+
 
     void setPaperOptions();
 };
