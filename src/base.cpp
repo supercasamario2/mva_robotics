@@ -6,12 +6,12 @@
 
 /*
 FONCTION :
-    polytopeDimension : in progress
+    polytopeDimension : done
 CLASSE BaseGCS, TODO :
     constructeur : done
     addSourceTarget : done
     findEdgesViaOverlaps : done
-    findEdgesViaFullDimensionOverlaps : TODO
+    findEdgesViaFullDimensionOverlaps : done
     findStartGoalEdges : done
     setSolver : TODO
     setSolverOptions : TODO
@@ -178,6 +178,34 @@ std::vector<std::vector<int>> baseGCS::findStartGoalEdges(Eigen::VectorXd start,
         }
         if (this->regions[i].PointInSet(goal)){
             edges[1].push_back(i);
+        }
+    }
+    return edges;
+}
+
+std::vector<std::pair<int, int>> baseGCS::findEdgesViaFullDimensionOverlaps() const {
+    std::vector<std::pair<int, int>> edges;
+
+    const int n = static_cast<int>(regions.size());
+
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j <n; j++) {
+            const Eigen::MatrixXd& Ai = regions[i].A();
+            const Eigen::MatrixXd& Aj = regions[j].A();
+            Eigen::MatrixXd A(
+                Ai.rows() + Aj.rows(),
+                Ai.cols()
+            );
+            A << Ai, Aj;
+
+            const Eigen::VectorXd& bi = regions[i].b();
+            const Eigen::VectorXd& bj = regions[j].b();
+            Eigen::VectorXd b(bi.size() + bj.size());
+            b << bi, bj;
+            if (polytopeDimension(A, b) >= dimension -1) {
+                edges.emplace_back(i, j);
+                edges.emplace_back(j, i);
+            }
         }
     }
     return edges;

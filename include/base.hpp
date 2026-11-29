@@ -56,6 +56,8 @@ public:
     std::vector<std::vector<GraphOfConvexSets::Edge*>> addSourceTarget(Eigen::VectorXd source, Eigen::VectorXd target);
     std::vector<std::vector<int>> findStartGoalEdges(Eigen::VectorXd start, Eigen::VectorXd goal);
     std::vector<std::pair<int, int>> findEdgesViaOverlaps();
+    std::vector<std::pair<int, int>> findEdgesViaFullDimensionOverlaps() const;
+
     void setPaperOptions();
 };
 
