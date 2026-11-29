@@ -20,9 +20,8 @@ CLASSE BaseGCS, TODO :
     solveGCS : TODO
 */
 
-size_t polytopeDimension(Eigen::MatrixXd &A, Eigen::VectorXd &b){
-    if (A.cols() != b.size())
-    {
+size_t polytopeDimension(Eigen::MatrixXd &A, Eigen::VectorXd &b) {
+    if (A.cols() != b.size()) {
         throw std::invalid_argument("Matrix A and vector b with incompatible sizes !");
     }
     int m = A.rows();
