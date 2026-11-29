@@ -42,3 +42,17 @@ target_link_libraries(mva_test PRIVATE
     drake::drake
     pinocchio::pinocchio
 )
+
+
+# Polytope test
+add_executable(test_polytope
+    test/test_polytope.cpp
+    src/base.cpp
+)
+
+target_include_directories(test_polytope PRIVATE include)
+
+target_link_libraries(test_polytope PRIVATE
+    Eigen3::Eigen
+    drake::drake
+)
