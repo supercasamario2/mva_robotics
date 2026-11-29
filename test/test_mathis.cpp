@@ -8,6 +8,7 @@
 #include "drake/geometry/optimization/point.h"
 #include <iostream>
 #include <vector>
+#include <stdexcept>
 
 using drake::solvers::MathematicalProgram;
 using drake::solvers::MosekSolver;
@@ -24,6 +25,27 @@ using drake::geometry::optimization::Point;
     source / target = des vecteurs (avec eigen du coup)
 
 */
+int polytopeDimension(Eigen::MatrixXd &A, Eigen::VectorXd &b){
+    if (A.cols() != b.size())
+    {
+        throw std::invalid_argument("Matrix A and vector b with incompatible sizes !");
+    }
+    int m = A.rows();
+    int n = A.cols();
+
+    std::vector<int> eq;
+    while("jaaj" == "jaaj"){
+        std::vector<int> ineq;
+        for(int i=0; i<m; i++){
+            if(std::find(eq.begin(), eq.end(), i) == eq.end()){
+                // eq ne contient pas i
+                ineq.push_back(i);
+            }
+        }
+        std::cout << "Je vais faire des courses, Amine finis le projet stp" << std::endl;
+    }
+    
+}
 class baseGCS {
     
     public:
@@ -38,7 +60,7 @@ class baseGCS {
         }
         baseGCS(){std::cout << "bonjour je suis le gcs" << std::endl;};
 
-        void addSourceTarget(Eigen::VectorXd source, Eigen::VectorXd target){
+        std::vector<std::vector<GraphOfConvexSets::Edge*>> addSourceTarget(Eigen::VectorXd source, Eigen::VectorXd target){
             // j'ai séparé la condition en 2 cas jsp trop ce qu'il se passe si 
             // on donne nullptr à RemoveVertex et j'ai la flemme d'essayer
 
@@ -51,12 +73,55 @@ class baseGCS {
             if(this->target != nullptr){
                 this->gcs.RemoveVertex(this->target);
             }
-            this->source = this->gcs.AddVertex(Point(source));
+            auto vertices = this->gcs.Vertices();
+            this->source = this->gcs.AddVertex(Point(source), "source");
+            this->target = this->gcs.AddVertex(Point(target), "target");
             std::cout << this->source->name() << std::endl;
+            auto edges = findStartGoalEdges(source, target);
+            std::vector<std::vector<GraphOfConvexSets::Edge*>> source_target_edges = {{}, {}};
+
+            for (int i=0; i<edges[0].size(); i++){
+                int index = edges[0][i];
+                auto u = vertices[index];
+                std::string label = "(source, " + u->name() + ")";
+                auto edge = this->gcs.AddEdge(this->source, u, label);
+                source_target_edges[0].push_back(edge);
+            }
+            for (int i=0; i<edges[1].size(); i++){
+                int index = edges[1][i];
+                auto u = vertices[index];
+                std::string label = "(source, " + u->name() + ")";
+                auto edge = this->gcs.AddEdge(this->source, u, label);
+                source_target_edges[1].push_back(edge);
+            }
+            return source_target_edges;
         }
 
-        void findStartGoalEdges(){
-            
+        std::vector<std::vector<int>> findStartGoalEdges(Eigen::VectorXd start, Eigen::VectorXd goal){
+            /* Edges = [[indice des régions qui contiennent start], [indice des régions qui contiennent goal]] en python, contient des indices 
+            */
+            std::vector<std::vector<int>> edges = {{}, {}};
+            for (int i = 0; i<this->regions.size(); i++){
+                if (this->regions[i].PointInSet(start)){
+                    edges[0].push_back(i);
+                }
+                if (this->regions[i].PointInSet(goal)){
+                    edges[1].push_back(i);
+                }
+            }
+            return edges;
+            /*edges[0].push_back(5);
+            edges[1].push_back(6);
+            edges[1].push_back(6);
+            std::cout << edges.size() << std::endl;
+            std::cout << edges[0].size() << std::endl;
+            std::cout << edges[1].size() << std::endl;
+            for(int i = 0; i<edges.size(); i++){
+                for(int j = 0; j<edges[i].size(); j++){
+                    std::cout << "i et j " << i << " " << j << std::endl;
+                std::cout << edges[i][j] << std::endl;}
+            }
+            std::cout << "end" << std::endl;*/
         }
 
 };
@@ -69,12 +134,14 @@ int main(){
     MosekSolver solver;
     std::cout << "test mosek " << solver.is_available() << std::endl;
     std::cout << "test mosek " << solver.is_enabled() << std::endl;
-    auto sol = solver.Solve(leProgramme);
+    /*auto sol = solver.Solve(leProgramme);
     std::cout << sol.is_success() << std::endl;
-    std::cout << sol.GetSolution(x) << std::endl;
+    std::cout << sol.GetSolution(x) << std::endl;*/
 
     baseGCS gcs;
     Eigen::Vector3d jaaj(1, 2, 3);
-    gcs.addSourceTarget(jaaj, jaaj);
+    Eigen::MatrixXd jouj(3, 2); 
+    Eigen::VectorXd prout(4);
+    polytopeDimension(jouj, prout);
     return 0;
 }
