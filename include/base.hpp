@@ -21,7 +21,7 @@ using drake::solvers::CommonSolverOption;
 using drake::solvers::MosekSolver;
 using drake::solvers::GurobiSolver;
 
-int polytopeDimension(Eigen::MatrixXd &A, Eigen::VectorXd &b);
+size_t polytopeDimension(Eigen::MatrixXd &A, Eigen::VectorXd &b);
 
 class baseGCS {
 public:
@@ -30,7 +30,7 @@ public:
     std::vector<HPolyhedron> regions;
     GraphOfConvexSets gcs;
     GraphOfConvexSetsOptions options;
-    int dimension;
+    size_t dimension;
 
     GraphOfConvexSets::Vertex* source = nullptr;
     GraphOfConvexSets::Vertex* target = nullptr;
