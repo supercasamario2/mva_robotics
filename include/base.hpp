@@ -20,8 +20,21 @@ using drake::solvers::SolverOptions;
 using drake::solvers::CommonSolverOption;
 using drake::solvers::MosekSolver;
 using drake::solvers::GurobiSolver;
-
-size_t polytopeDimension(Eigen::MatrixXd &A, Eigen::VectorXd &b);
+/**
+ * @brief Computes the affine dimension of a polytope P = {x | Ax <= b}.
+ *
+ * Iteratively identifies implicit equality constraints by solving a
+ * maximum-slack linear program and examining its dual multipliers.
+ * Once all implicit equalities are identified, the dimension is
+ * computed as n - rank(A_eq).
+ *
+ * @param A Constraint matrix of size m x n.
+ * @param b Constraint bounds of size m.
+ * @param tol Numerical tolerance for slack and dual multiplier tests.
+ * @return Affine dimension of the polytope, or -1 if it is empty.
+ * @throws std::invalid_argument If A and b have incompatible dimensions.
+ */
+Eigen::Index polytopeDimension(const Eigen::MatrixXd &A, const Eigen::VectorXd &b, double tol = 1e-4 );
 
 class baseGCS {
 public:

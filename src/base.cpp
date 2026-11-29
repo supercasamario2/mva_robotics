@@ -1,6 +1,8 @@
 #include <iostream>
 #include "base.hpp"
 #include <stdexcept>
+#include <drake/solvers/mosek_solver.h>
+#include <optional>
 
 /*
 FONCTION :
@@ -20,25 +22,86 @@ CLASSE BaseGCS, TODO :
     solveGCS : TODO
 */
 
-size_t polytopeDimension(Eigen::MatrixXd &A, Eigen::VectorXd &b) {
-    if (A.cols() != b.size()) {
+Eigen::Index polytopeDimension(const Eigen::MatrixXd &A, const Eigen::VectorXd &b, double tol) {
+    if (A.rows() != b.size()) {
         throw std::invalid_argument("Matrix A and vector b with incompatible sizes !");
     }
-    int m = A.rows();
-    int n = A.cols();
+    Eigen::Index m = A.rows();
+    Eigen::Index n = A.cols();
 
     std::vector<int> eq;
-    while("jaaj" == "jaaj"){
+
+    drake::solvers::MosekSolver solver;
+
+    Eigen::MatrixXd A_eq;
+    Eigen::VectorXd b_eq;
+
+    while(true) {
+        // c est défini au sein d'une boucle if, pour pouvoir l'utiliser à l'extérieur
+        // on crée un optional de sa classe, on accède à sa valeur avec un .value()
+        std::optional<drake::solvers::Binding<drake::solvers::LinearConstraint>> c;
+        
+        // we get indices that are not in the already found equality constraints
         std::vector<int> ineq;
-        for(int i=0; i<m; i++){
-            if(std::find(eq.begin(), eq.end(), i) == eq.end()){
+        for (size_t i = 0; i < m; i++){
+            if (std::find(eq.begin(), eq.end(), i) == eq.end()) {
                 // eq ne contient pas i
                 ineq.push_back(i);
             }
         }
-        std::cout << "Je vais faire des courses, Amine finis le projet stp" << std::endl;
+        // Submatrix consisting of constraints that are still identified as ineq constraints
+        Eigen::MatrixXd A_ineq = A(ineq, Eigen::all);
+        Eigen::VectorXd b_ineq = b(ineq);
+        
+        drake::solvers::MathematicalProgram prog;
+        
+        // Define the following program:
+        // min -r
+        // s.t A_eq x = b_eq
+        // A_ineqx + r1 <= b_ineq
+        // 0 <= r <= 1
+
+        const auto x = prog.NewContinuousVariables(n, "x");
+        const auto r = prog.NewContinuousVariables<1>("r")(0);
+
+        if (!eq.empty()) {
+            prog.AddLinearEqualityConstraint(A_eq, b_eq, x);
+        }
+        if (!ineq.empty()) {
+            c = prog.AddLinearConstraint((A_ineq * x).array() + r <= b_ineq.array());
+        }
+        prog.AddBoundingBoxConstraint(0, 1, r);
+        prog.AddLinearCost(-r);
+
+        const auto result = solver.Solve(prog);
+        
+        // The set is not feasible
+        if (!result.is_success()) {
+            return -1;
+        }
+        // We check solution not cost because cost is -r 
+        if (result.GetSolution(r) > tol) {
+            const auto eq_rank = eq.empty() ? 0 : A_eq.jacobiSvd().rank();
+            return n - eq_rank;
+        }
+
+        const Eigen::VectorXd c_opt = result.GetDualSolution(c.value()).cwiseAbs();
+        
+        // Utilisé en fallback si aucun dual multiplier ne dépasse tol
+        const auto previous_size = eq.size();
+        for (Eigen::Index i = 0; i < c_opt.size(); i++) {
+            if (c_opt(i) > tol) {
+                eq.push_back(ineq[i]);
+            }
+        }
+
+        if (eq.size() == previous_size) {
+            throw std::runtime_error("No new implicit equality detected");
+        }
+
+        A_eq = A(eq, Eigen::all);
+        b_eq = b(eq);
     }
-    return 0;
 }
 // constructeur avec régions 
 baseGCS::baseGCS(std::vector<HPolyhedron> regions){
