@@ -7,7 +7,7 @@
 
 using drake::solvers::MathematicalProgram;
 
-void removeRedundancies(GraphOfConvexSets& gcs, GraphOfConvexSets::Vertex s, GraphOfConvexSets::Vertex t, float tol = 1e-4, bool verbose = false) {
+void removeRedundancies(GraphOfConvexSets& gcs, GraphOfConvexSets::Vertex s, GraphOfConvexSets::Vertex t, float tol, bool verbose) {
     std::pair<float, int> preprocessing_times; // {total time , linear programs}
     auto start_time = std::chrono::steady_clock::now();
 
