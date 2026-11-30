@@ -18,6 +18,7 @@ find_package(pinocchio CONFIG REQUIRED)
 pybind11_add_module(mva_robotics
     src/bindings.cpp
     src/base.cpp
+    src/preprocessing.cpp
 )
 
 add_executable(mva_test
