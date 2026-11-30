@@ -112,7 +112,7 @@ baseGCS::baseGCS(std::vector<HPolyhedron> regions){
 baseGCS::baseGCS(){std::cout << "bonjour je suis le gcs" << std::endl;}
 
 // ajout des noeuds source / target au graph
-std::vector<std::vector<GraphOfConvexSets::Edge*>> baseGCS::addSourceTarget(Eigen::VectorXd source, Eigen::VectorXd target){
+std::vector<std::vector<GCS::Edge*>> baseGCS::addSourceTarget(Eigen::VectorXd source, Eigen::VectorXd target){
     // j'ai séparé la condition en 2 cas jsp trop ce qu'il se passe si 
     // on donne nullptr à RemoveVertex et j'ai la flemme d'essayer
 
@@ -130,7 +130,7 @@ std::vector<std::vector<GraphOfConvexSets::Edge*>> baseGCS::addSourceTarget(Eige
             this->target = this->gcs.AddVertex(Point(target), "target");
             std::cout << this->source->name() << std::endl;
             auto edges = findStartGoalEdges(source, target);
-            std::vector<std::vector<GraphOfConvexSets::Edge*>> source_target_edges = {{}, {}};
+            std::vector<std::vector<GCS::Edge*>> source_target_edges = {{}, {}};
 
             for (int i=0; i<edges[0].size(); i++){
                 int index = edges[0][i];

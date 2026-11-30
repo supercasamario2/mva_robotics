@@ -18,9 +18,6 @@
 #include "drake/solvers/mathematical_program_result.h"
 #include "drake/solvers/solver_interface.h"
 
-using drake::geometry::optimization::HPolyhedron;
-using drake::geometry::optimization::GraphOfConvexSets;
-using drake::geometry::optimization::GraphOfConvexSetsOptions;
 using drake::geometry::optimization::Point;
 using drake::solvers::SolverOptions;
 using drake::solvers::CommonSolverOption;
@@ -49,19 +46,19 @@ public:
 
     // Attributs
     std::vector<HPolyhedron> regions;
-    GraphOfConvexSets gcs;
-    GraphOfConvexSetsOptions options;
+    GCS gcs;
+    GCSOptions options;
     size_t dimension;
 
-    GraphOfConvexSets::Vertex* source = nullptr;
-    GraphOfConvexSets::Vertex* target = nullptr;
+    GCS::Vertex* source = nullptr;
+    GCS::Vertex* target = nullptr;
 
     // Constructeurs
     baseGCS(std::vector<HPolyhedron> regions);
     baseGCS();
 
     // Méthodes
-    std::vector<std::vector<GraphOfConvexSets::Edge*>> addSourceTarget(Eigen::VectorXd source, Eigen::VectorXd target);
+    std::vector<std::vector<GCS::Edge*>> addSourceTarget(Eigen::VectorXd source, Eigen::VectorXd target);
     std::vector<std::vector<int>> findStartGoalEdges(Eigen::VectorXd start, Eigen::VectorXd goal);
     std::vector<std::pair<int, int>> findEdgesViaOverlaps();
     std::vector<std::pair<int, int>> findEdgesViaFullDimensionOverlaps() const;
