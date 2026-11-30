@@ -3,6 +3,10 @@
 
 #include <Eigen/Dense>
 #include <vector>
+#include <functional>
+#include <optional>
+
+#include "types.hpp"
 
 #include "drake/geometry/optimization/graph_of_convex_sets.h"
 #include "drake/geometry/optimization/hpolyhedron.h"
@@ -11,6 +15,7 @@
 #include "drake/solvers/common_solver_option.h"
 #include "drake/solvers/mosek_solver.h"
 #include "drake/solvers/gurobi_solver.h"
+#include "drake/solvers/mathematical_program_result.h"
 #include "drake/solvers/solver_interface.h"
 
 using drake::geometry::optimization::HPolyhedron;
@@ -21,6 +26,8 @@ using drake::solvers::SolverOptions;
 using drake::solvers::CommonSolverOption;
 using drake::solvers::MosekSolver;
 using drake::solvers::GurobiSolver;
+
+// using RoundingFunction = std::function<Path(const Graph&)>;
 /**
  * @brief Computes the affine dimension of a polytope P = {x | Ax <= b}.
  *
