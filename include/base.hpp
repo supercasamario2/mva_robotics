@@ -49,6 +49,7 @@ public:
     GCS gcs;
     GCSOptions options;
     size_t dimension;
+    std::vector<RoundingFunction_t> roundingFn;
 
     GCS::Vertex* source = nullptr;
     GCS::Vertex* target = nullptr;
@@ -63,7 +64,15 @@ public:
     std::vector<std::pair<int, int>> findEdgesViaOverlaps();
     std::vector<std::pair<int, int>> findEdgesViaFullDimensionOverlaps() const;
     void setSolver(const drake::solvers::SolverInterface& solver);
-    void setSolverOptions(const drake::solvers::SolverOptions& solver_options);
+    void setSolverOptions(const drake::solvers::SolverOptions& solverOptions);
+
+    void setRoundingStrategy(std::vector<RoundingFunction_t> roundingFunctions);
+
+    void resetGraph(std::optional<Vertices> vertices=std::nullopt);
+
+    // void visualizeGraph(std::string file_type);
+
+    solveGCSResult solveGCS(bool rounding, bool preprocessing, bool verbose);
 
     void setPaperOptions();
 };
