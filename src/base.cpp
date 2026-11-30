@@ -223,7 +223,7 @@ void baseGCS::setRoundingStrategy(std::vector<RoundingFunction_t> roundingFuncti
     roundingFn = roundingFunctions;
 }
 
-void baseGCS::resetGraph(std::optional<Vertices> vertices = std::nullopt) {
+void baseGCS::resetGraph(std::optional<Vertices> vertices) {
     if (!vertices.has_value()) {
         vertices = {source, target};   
     }
