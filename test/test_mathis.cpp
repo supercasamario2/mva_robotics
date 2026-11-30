@@ -9,6 +9,7 @@
 #include <iostream>
 #include <vector>
 #include <stdexcept>
+#include "preprocessing.hpp"
 
 using drake::solvers::MathematicalProgram;
 using drake::solvers::MosekSolver;
@@ -125,7 +126,13 @@ class baseGCS {
         }
 
 };
-int main(){
+int main() {
+    std::vector<int> a = {1, 2, 3};
+    std::vector<int> b = {4, 5, 6};
+    a.insert(a.end(), b.begin(), b.end());
+    for (auto jaaj : a) {
+        std::cout << jaaj << std::endl;
+    }
     MathematicalProgram leProgramme;
     const auto x = leProgramme.NewContinuousVariables<2>("x");
     leProgramme.AddConstraint(x(0) >= 5.);
