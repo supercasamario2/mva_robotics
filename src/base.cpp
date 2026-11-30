@@ -14,11 +14,11 @@ CLASSE BaseGCS, TODO :
     findEdgesViaFullDimensionOverlaps : done
     findStartGoalEdges : done
     setSolver : done
-    setSolverOptions : TODO
+    setSolverOptions : done
     setPaperSolverOptions : done
-    setRoundingStrategy : TODO
-    ResetGraph : TODO
-    VisualizeGraph : TODO
+    setRoundingStrategy : done
+    ResetGraph : done
+    VisualizeGraph : TODO // laissé de côté
     solveGCS : TODO
 */
 
@@ -215,9 +215,28 @@ void baseGCS::setSolver(const drake::solvers::SolverInterface& solver) {
     options.solver = &solver;
 }
 
-void baseGCS::setSolverOptions(const drake::solvers::SolverOptions& solver_options) {
-    options.solver_options = solver_options;
+void baseGCS::setSolverOptions(const drake::solvers::SolverOptions& solverOptions) {
+    options.solver_options = solverOptions;
 }
+
+void baseGCS::setRoundingStrategy(std::vector<RoundingFunction_t> roundingFunctions) {
+    roundingFn = roundingFunctions;
+}
+
+void baseGCS::resetGraph(std::optional<Vertices> vertices = std::nullopt) {
+    if (!vertices.has_value()) {
+        vertices = {source, target};   
+    }
+
+    for (Vertex* v : *vertices) {
+        if (v == nullptr) continue;
+        if (v == source) source == nullptr;
+        if (v == target) target == nullptr;    
+        gcs.RemoveVertex(v);
+    }
+    gcs.ClearAllPhiConstraints();
+}
+
 
 
 void baseGCS::setPaperOptions(){
