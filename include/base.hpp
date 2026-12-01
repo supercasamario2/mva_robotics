@@ -73,7 +73,7 @@ public:
 
     // void visualizeGraph(std::string file_type);
 
-    SolveGCSResult solveGCS(bool rounding, bool preprocessing, bool verbose = false);
+    SolveGCSResult solveGCS(bool rounding, bool preprocessing, bool verbose = false, TrajectoryContext* context = nullptr);
 
     void setPaperOptions();
 };
