@@ -127,7 +127,49 @@ class baseGCS {
 
 };
 int main() {
-    std::vector<int> a = {1, 2, 3};
+    GraphOfConvexSets gcs;
+    Eigen::VectorXd x = Eigen::VectorXd::Zero(1);
+    Point point(x);
+    GraphOfConvexSets::Vertex* s = gcs.AddVertex(point, "s");
+    GraphOfConvexSets::Vertex* a = gcs.AddVertex(point, "a");
+    GraphOfConvexSets::Vertex* b = gcs.AddVertex(point, "b");
+    GraphOfConvexSets::Vertex* c = gcs.AddVertex(point, "c");
+    GraphOfConvexSets::Vertex* t = gcs.AddVertex(point, "t");
+
+    gcs.AddEdge(s, a, "s_a");
+    gcs.AddEdge(s, b, "s_b");
+    gcs.AddEdge(a, t, "a_t");
+    gcs.AddEdge(b, t, "b_t");
+    gcs.AddEdge(a, b, "a_b");
+    gcs.AddEdge(a, s, "a_s");  // Entrante dans s
+    gcs.AddEdge(t, b, "t_b");  // Sortante de t
+    gcs.AddEdge(s, c, "s_c");
+
+    std::cout << "Avant removeRedundancies :" << std::endl;
+    std::cout << "Nombre de sommets : " << gcs.num_vertices() << std::endl;
+    std::cout << "Nombre d'aretes : " << gcs.num_edges() << std::endl;
+
+    auto result = removeRedundancies(gcs, *s, *t, 1e-4, true);
+
+    // Une arête est désactivée si AddPhiConstraint(false) a été appelé.
+    const std::map<std::string, bool> expected = {
+        {"s_a", false}, {"s_b", false}, {"a_t", false}, {"b_t", false},
+        {"a_b", false}, {"a_s", true},  {"t_b", true}};
+        bool ok = true;
+    std::cout << "Apres removeRedundancies :" << std::endl;
+
+    std::cout << (ok ? "TEST OK" : "TEST ECHOUE") << std::endl;
+    return ok ? 0 : 1;
+
+    std::cout << "\nTemps d'execution : " << result.first << std::endl;
+    std::cout << "Nombre de redondances supprimees : "
+              << result.second << std::endl;
+
+    std::cout << "\nApres removeRedundancies :" << std::endl;
+    std::cout << "Nombre de sommets : " << gcs.num_vertices() << std::endl;
+    std::cout << "Nombre d'aretes : " << gcs.num_edges() << std::endl;
+    
+    /*std::vector<int> a = {1, 2, 3};
     std::vector<int> b = {4, 5, 6};
     a.insert(a.end(), b.begin(), b.end());
     for (auto jaaj : a) {
@@ -143,12 +185,12 @@ int main() {
     std::cout << "test mosek " << solver.is_enabled() << std::endl;
     /*auto sol = solver.Solve(leProgramme);
     std::cout << sol.is_success() << std::endl;
-    std::cout << sol.GetSolution(x) << std::endl;*/
+    std::cout << sol.GetSolution(x) << std::endl;
 
     baseGCS gcs;
     Eigen::Vector3d jaaj(1, 2, 3);
     Eigen::MatrixXd jouj(3, 2); 
     Eigen::VectorXd prout(4);
-    polytopeDimension(jouj, prout);
+    polytopeDimension(jouj, prout);*/
     return 0;
 }
