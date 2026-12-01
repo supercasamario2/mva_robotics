@@ -9,3 +9,8 @@ cmake --build build -j
 
 # Execute Python
 PYTHONPATH=build python python/main.py
+
+
+# to add pydrake for gcs_cpp to recognize it : 
+
+export PYTHONPATH="/opt/drake/lib/python3.12/site-packages:/app/build:$PYTHONPATH"
