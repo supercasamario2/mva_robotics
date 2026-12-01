@@ -243,81 +243,226 @@ void baseGCS::resetGraph(std::optional<Vertices> vertices) {
     gcs.ClearAllPhiConstraints();
 }
 
-SolveGCSResult baseGCS::solveGCS(bool rounding, bool preprocessing, bool verbose) {
+SolveGCSResult baseGCS::solveGCS(
+    bool rounding,
+    bool preprocessing,
+    bool verbose,
+    TrajectoryContext* context
+) {
     SolveGCSResult gcsResults;
-    options.convex_relaxation = rounding;
-    options.preprocessing = preprocessing;
-    options.max_rounded_paths = 0;
 
-    Result result = gcs.SolveShortestPath(*source, *target, options);
+    // NEW: Select the graph and endpoints.
+    const GCS& activeGcs = context
+        ? context->trajOpt.graph_of_convex_sets()
+        : gcs;
+
+    const Vertex* activeSource = context
+        ? context->sourceGraph.Vertices().front()
+        : source;
+
+    const Vertex* activeTarget = context
+        ? context->targetGraph.Vertices().front()
+        : target;
+
+    if (!activeSource || !activeTarget) {
+        throw std::runtime_error("Source or target not defined");
+    }
+
+    // Work on a copy to avoid modifying the original options.
+    GCSOptions solveOptions = options;
+    solveOptions.convex_relaxation = rounding;
+    solveOptions.preprocessing = preprocessing;
+    solveOptions.max_rounded_paths = 0;
+
+    // --------------------------------------------------
+    // 1. Initial solve: convex relaxation or MIP
+    // --------------------------------------------------
+
+    Result result;
+
+    // NEW: For a Bezier MIP, also retrieve the trajectory.
+    if (context && !rounding) {
+        auto [trajectory, mipResult] = context->trajOpt.SolvePath(
+            context->sourceGraph,
+            context->targetGraph,
+            solveOptions
+        );
+
+        result = mipResult;
+
+        if (result.is_success()) {
+            gcsResults.trajectory = std::move(trajectory);
+        }
+    }
+    else {
+        result = activeGcs.SolveShortestPath(
+            *activeSource, *activeTarget, solveOptions
+        );
+    }
+
+    gcsResults.initial_result = result;
+
+    // Retrieve solver time if MOSEK was used.
+    std::optional<double> initialSolverTime;
+
+    if (result.get_solver_id() == MosekSolver::id()) {
+        initialSolverTime =
+            result.get_solver_details<MosekSolver>().optimizer_time;
+    }
 
     if (rounding) {
-        RelaxationResult relaxation_result{result, result.get_solver_details<MosekSolver>().optimizer_time, result.get_optimal_cost()};
+        RelaxationResult relaxation_result{
+            result,
+            initialSolverTime.value(),
+            result.get_optimal_cost()
+        };
+
         gcsResults.relaxation_result = relaxation_result;
     }
     else {
-        MIPResult mip_result{result, result.get_solver_details<MosekSolver>().optimizer_time, result.get_optimal_cost()};
+        MIPResult mip_result{
+            result,
+            initialSolverTime.value(),
+            result.get_optimal_cost()
+        };
+
         gcsResults.mip_result = mip_result;
     }
 
     if (!result.is_success()) {
-        std::cout << "First  solve failed" << std::endl;
+        std::cout << "First solve failed\n";
         return gcsResults;
     }
+
     if (verbose) {
-        std::cout << "Success: " << result.is_success() << std::endl;
-        std::cout << "Cost: " << result.get_optimal_cost() << std::endl;
-        std::cout << "Solver time: " << result.get_solver_details<MosekSolver>().optimizer_time << std::endl;
+        std::cout << "Success: " << result.is_success() << "\n";
+        std::cout << "Cost: " << result.get_optimal_cost() << "\n";
+
+        if (initialSolverTime) {
+            std::cout << "Solver time: "
+                      << *initialSolverTime << "\n";
+        }
     }
 
+    // --------------------------------------------------
+    // 2. Custom rounding
+    // --------------------------------------------------
+
     Paths active_edges;
+
     if (rounding && !roundingFn.empty()) {
+
         for (const RoundingFunction_t& fn : roundingFn) {
-            std::optional<Paths> rounded_edges = fn(gcs, result, *source, *target);
+
+            std::optional<Paths> rounded_edges = fn(
+                activeGcs, result, *activeSource, *activeTarget
+            );
 
             if (!rounded_edges.has_value()) {
                 continue;
             }
-            
+
             active_edges.insert(
                 active_edges.end(),
                 rounded_edges->begin(),
                 rounded_edges->end()
             );
         }
+
         gcsResults.rounded_paths = active_edges;
 
         if (active_edges.empty()) {
-        std::cout << "All rounding strategies failed\n";
-        return gcsResults;
-    }
+            std::cout << "All rounding strategies failed\n";
+            return gcsResults;
+        }
 
-        options.preprocessing = false;
-        double best_cost  = std::numeric_limits<double>::infinity();
+        solveOptions.preprocessing = false;
+
+        double best_cost = std::numeric_limits<double>::infinity();
+
         std::optional<Path> bestPath;
         std::optional<Result> bestResult;
-        double maxRoundedSolverTime = 0.;
-        double totalRoundedSolverTime = 0.;
+
+        double maxRoundedSolverTime = 0.0;
+        double totalRoundedSolverTime = 0.0;
+
         std::vector<Result> roundedResults;
+
         for (const Path& path_edges : active_edges) {
 
-            double solveTime = std::numeric_limits<double>::infinity();
-            
-            for (GCS::Edge* e: gcs.Edges()) {
-                e->AddPhiConstraint(std::ranges::contains(path_edges, e)); // check if e in path_eddges if it is return true else false
+            // NEW: Each candidate may produce a trajectory.
+            std::optional<Trajectory> candidateTrajectory;
+
+            if (context) {
+
+                // Convert the edge path into a vertex path.
+                std::vector<const Vertex*> path_vertices;
+                path_vertices.push_back(activeSource);
+
+                for (const GCS::Edge* e : path_edges) {
+                    path_vertices.push_back(&e->v());
+                }
+
+                auto [trajectory, roundedResult] =
+                    context->trajOpt.SolveConvexRestriction(
+                        path_vertices, solveOptions
+                    );
+
+                roundedResults.push_back(roundedResult);
+
+                if (roundedResult.is_success()) {
+                    candidateTrajectory = std::move(trajectory);
+                }
             }
-            roundedResults.push_back(gcs.SolveShortestPath(*source, *target, options));
-        
+            else {
 
-            solveTime = roundedResults.back().get_solver_details<MosekSolver>().optimizer_time;
-            maxRoundedSolverTime  = std::max(solveTime, maxRoundedSolverTime);
-            totalRoundedSolverTime += solveTime;
+                // Original GCS solving mechanism.
+                for (GCS::Edge* e : gcs.Edges()) {
 
-            if (roundedResults.back().is_success() && roundedResults.back().get_optimal_cost() < best_cost) {
-                best_cost = roundedResults.back().get_optimal_cost();
+                    bool active = std::find(
+                        path_edges.begin(),
+                        path_edges.end(),
+                        e
+                    ) != path_edges.end();
+
+                    e->AddPhiConstraint(active);
+                }
+
+                roundedResults.push_back(
+                    gcs.SolveShortestPath(
+                        *activeSource, *activeTarget, solveOptions
+                    )
+                );
+            }
+
+            const Result& roundedResult = roundedResults.back();
+
+            if (roundedResult.get_solver_id() == MosekSolver::id()) {
+
+                double solveTime = roundedResult
+                    .get_solver_details<MosekSolver>().optimizer_time;
+
+                maxRoundedSolverTime =
+                    std::max(solveTime, maxRoundedSolverTime);
+
+                totalRoundedSolverTime += solveTime;
+            }
+
+            if (roundedResult.is_success() &&
+                roundedResult.get_optimal_cost() < best_cost) {
+
+                best_cost = roundedResult.get_optimal_cost();
                 bestPath = path_edges;
-                bestResult = roundedResults.back();
+                bestResult = roundedResult;
+
+                // NEW: Save the best trajectory.
+                gcsResults.trajectory = std::move(candidateTrajectory);
             }
+        }
+
+        // Remove constraints added during ordinary GCS rounding.
+        if (!context) {
+            gcs.ClearAllPhiConstraints();
         }
 
         gcsResults.best_path = bestPath;
@@ -332,37 +477,71 @@ SolveGCSResult baseGCS::solveGCS(bool rounding, bool preprocessing, bool verbose
         }
 
         gcsResults.rounded_cost = bestResult->get_optimal_cost();
+    }
 
-        if (!bestPath.has_value()) {
-            std::cout << "Second solve  failed on all paths" << std::endl;
-            return gcsResults;
+    // --------------------------------------------------
+    // 3. Native Drake rounding
+    // --------------------------------------------------
+
+    else if (rounding) {
+
+        solveOptions.max_rounded_paths =
+            CONSTANTS::MAXROUNDEDPATHS;
+
+        Result roundedResult;
+
+        // NEW: Use trajectory-level solver for BezierGCS.
+        if (context) {
+            auto [trajectory, nativeResult] =
+                context->trajOpt.SolvePath(
+                    context->sourceGraph,
+                    context->targetGraph,
+                    solveOptions
+                );
+
+            roundedResult = nativeResult;
+
+            if (roundedResult.is_success()) {
+                gcsResults.trajectory = std::move(trajectory);
+            }
+        }
+        else {
+            roundedResult = activeGcs.SolveShortestPath(
+                *activeSource, *activeTarget, solveOptions
+            );
         }
 
-    }
-    else if (rounding) {
-        options.max_rounded_paths = CONSTANTS::MAXROUNDEDPATHS;
-        Result roundedResult = gcs.SolveShortestPath(*source, *target, options);
-
-        gcsResults.rounded_results = std::vector<Result>{roundedResult};
+        gcsResults.rounded_results = {roundedResult};
 
         if (!roundedResult.is_success()) {
             std::cout << "Native rounding failed\n";
             return gcsResults;
         }
 
-        Path bestPath = gcs.GetSolutionPath(*source, *target, roundedResult);
+        Path bestPath = activeGcs.GetSolutionPath(
+            *activeSource, *activeTarget, roundedResult
+        );
 
         gcsResults.best_path = bestPath;
         gcsResults.best_result = roundedResult;
         gcsResults.rounded_cost = roundedResult.get_optimal_cost();
     }
+
+    // --------------------------------------------------
+    // 4. MIP path extraction
+    // --------------------------------------------------
+
     else {
-        Path bestPath = gcs.GetSolutionPath( *source, *target, result);
+        Path bestPath = activeGcs.GetSolutionPath(
+            *activeSource, *activeTarget, result
+        );
+
         gcsResults.best_path = bestPath;
         gcsResults.best_result = result;
         gcsResults.mip_result->mip_path = bestPath;
     }
-        return gcsResults;
+
+    return gcsResults;
 }
 
 
