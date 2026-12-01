@@ -29,10 +29,10 @@ add_executable(mva_test
 )
 
 #target_include_directories(mva_robotics PUBLIC include)
-target_include_directories(mva_robotics PRIVATE
+target_include_directories(gcs_cpp PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-target_link_libraries(mva_robotics PUBLIC
+target_link_libraries(gcs_cpp PUBLIC
     Eigen3::Eigen
     drake::drake
     pinocchio::pinocchio
