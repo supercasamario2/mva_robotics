@@ -15,7 +15,7 @@ find_package(pinocchio CONFIG REQUIRED)
 
 
 # Python module
-pybind11_add_module(mva_robotics
+pybind11_add_module(gcs_cpp
     src/bindings.cpp
     src/base.cpp
     src/preprocessing.cpp
