@@ -5,4 +5,4 @@
 
 using drake::geometry::optimization::GraphOfConvexSets;
 
-void removeRedundancies(GraphOfConvexSets& gcs, GraphOfConvexSets::Vertex s, GraphOfConvexSets::Vertex t, float tol = 1e-4, bool verbose = false);
+std::pair<float, int> removeRedundancies(GraphOfConvexSets& gcs, GraphOfConvexSets::Vertex& s, GraphOfConvexSets::Vertex& t, float tol = 1e-4, bool verbose = false);
