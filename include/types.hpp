@@ -55,7 +55,7 @@ struct SolveGCSResult {
     std::optional<MIPResult> mip_result;
     std::optional<Result> initial_result;
     std::optional<Paths> rounded_paths;
-    Paths rounded_paths;
+    
     std::vector<Result> rounded_results;
 
     // double initial_solve_time = 0.0;
