@@ -1,13 +1,19 @@
-#include <iostream>
 #include "base.hpp"
-#include <stdexcept>
-#include <drake/solvers/mosek_solver.h>
+
+#include <iostream>
+#include <limits> 
 #include <optional>
+#include <stdexcept>
+
+#include <drake/solvers/mosek_solver.h>
+
+#include "constants.hpp"
+
 
 /*
 FONCTION :
     polytopeDimension : done
-CLASSE BaseGCS, TODO :
+CLASSE BaseGCS, done :
     constructeur : done
     addSourceTarget : done
     findEdgesViaOverlaps : done
@@ -19,7 +25,7 @@ CLASSE BaseGCS, TODO :
     setRoundingStrategy : done
     ResetGraph : done
     VisualizeGraph : TODO // laissé de côté
-    solveGCS : TODO
+    solveGCS : done
 */
 
 Eigen::Index polytopeDimension(const Eigen::MatrixXd &A, const Eigen::VectorXd &b, double tol) {
@@ -148,7 +154,7 @@ std::vector<std::vector<GCS::Edge*>> baseGCS::addSourceTarget(Eigen::VectorXd so
             }
             return source_target_edges;
 }
-
+//TODO: relire ça
 std::vector<std::pair<int, int>> baseGCS::findEdgesViaOverlaps(){
     // les régions adjacentes s'overlappent un peu => on connecte les points dans le graph
     // return : std::vector<std::pair<int, int>> 
@@ -235,6 +241,128 @@ void baseGCS::resetGraph(std::optional<Vertices> vertices) {
         gcs.RemoveVertex(v);
     }
     gcs.ClearAllPhiConstraints();
+}
+
+SolveGCSResult baseGCS::solveGCS(bool rounding, bool preprocessing, bool verbose) {
+    SolveGCSResult gcsResults;
+    options.convex_relaxation = rounding;
+    options.preprocessing = preprocessing;
+    options.max_rounded_paths = 0;
+
+    Result result = gcs.SolveShortestPath(*source, *target, options);
+
+    if (rounding) {
+        RelaxationResult relaxation_result{result, result.get_solver_details<MosekSolver>().optimizer_time, result.get_optimal_cost()};
+        gcsResults.relaxation_result = relaxation_result;
+    }
+    else {
+        MIPResult mip_result{result, result.get_solver_details<MosekSolver>().optimizer_time, result.get_optimal_cost()};
+        gcsResults.mip_result = mip_result;
+    }
+
+    if (!result.is_success()) {
+        std::cout << "First  solve failed" << std::endl;
+        return gcsResults;
+    }
+    if (verbose) {
+        std::cout << "Success: " << result.is_success() << std::endl;
+        std::cout << "Cost: " << result.get_optimal_cost() << std::endl;
+        std::cout << "Solver time: " << result.get_solver_details<MosekSolver>().optimizer_time << std::endl;
+    }
+
+    Paths active_edges;
+    if (rounding && !roundingFn.empty()) {
+        for (const RoundingFunction_t& fn : roundingFn) {
+            std::optional<Paths> rounded_edges = fn(gcs, result, *source, *target);
+
+            if (!rounded_edges.has_value()) {
+                continue;
+            }
+            
+            active_edges.insert(
+                active_edges.end(),
+                rounded_edges->begin(),
+                rounded_edges->end()
+            );
+        }
+        gcsResults.rounded_paths = active_edges;
+
+        if (active_edges.empty()) {
+        std::cout << "All rounding strategies failed\n";
+        return gcsResults;
+    }
+
+        options.preprocessing = false;
+        double best_cost  = std::numeric_limits<double>::infinity();
+        std::optional<Path> bestPath;
+        std::optional<Result> bestResult;
+        double maxRoundedSolverTime = 0.;
+        double totalRoundedSolverTime = 0.;
+        std::vector<Result> roundedResults;
+        for (const Path& path_edges : active_edges) {
+
+            double solveTime = std::numeric_limits<double>::infinity();
+            
+            for (GCS::Edge* e: gcs.Edges()) {
+                e->AddPhiConstraint(std::ranges::contains(path_edges, e)); // check if e in path_eddges if it is return true else false
+            }
+            roundedResults.push_back(gcs.SolveShortestPath(*source, *target, options));
+        
+
+            solveTime = roundedResults.back().get_solver_details<MosekSolver>().optimizer_time;
+            maxRoundedSolverTime  = std::max(solveTime, maxRoundedSolverTime);
+            totalRoundedSolverTime += solveTime;
+
+            if (roundedResults.back().is_success() && roundedResults.back().get_optimal_cost() < best_cost) {
+                best_cost = roundedResults.back().get_optimal_cost();
+                bestPath = path_edges;
+                bestResult = roundedResults.back();
+            }
+        }
+
+        gcsResults.best_path = bestPath;
+        gcsResults.best_result = bestResult;
+        gcsResults.rounded_results = roundedResults;
+        gcsResults.max_rounded_solver_time = maxRoundedSolverTime;
+        gcsResults.total_rounded_solver_time = totalRoundedSolverTime;
+
+        if (!bestResult) {
+            std::cout << "Second solve failed on all paths\n";
+            return gcsResults;
+        }
+
+        gcsResults.rounded_cost = bestResult->get_optimal_cost();
+
+        if (!bestPath.has_value()) {
+            std::cout << "Second solve  failed on all paths" << std::endl;
+            return gcsResults;
+        }
+
+    }
+    else if (rounding) {
+        options.max_rounded_paths = CONSTANTS::MAXROUNDEDPATHS;
+        Result roundedResult = gcs.SolveShortestPath(*source, *target, options);
+
+        gcsResults.rounded_results = std::vector<Result>{roundedResult};
+
+        if (!roundedResult.is_success()) {
+            std::cout << "Native rounding failed\n";
+            return gcsResults;
+        }
+
+        Path bestPath = gcs.GetSolutionPath(*source, *target, roundedResult);
+
+        gcsResults.best_path = bestPath;
+        gcsResults.best_result = roundedResult;
+        gcsResults.rounded_cost = roundedResult.get_optimal_cost();
+    }
+    else {
+        Path bestPath = gcs.GetSolutionPath( *source, *target, result);
+        gcsResults.best_path = bestPath;
+        gcsResults.best_result = result;
+        gcsResults.mip_result->mip_path = bestPath;
+    }
+        return gcsResults;
 }
 
 

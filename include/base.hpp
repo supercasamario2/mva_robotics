@@ -1,13 +1,11 @@
 #ifndef BASE_GCS_HPP
 #define BASE_GCS_HPP
 
-#include <Eigen/Dense>
 #include <vector>
 #include <functional>
 #include <optional>
 
-#include "types.hpp"
-
+#include <Eigen/Dense>
 #include "drake/geometry/optimization/graph_of_convex_sets.h"
 #include "drake/geometry/optimization/hpolyhedron.h"
 #include "drake/geometry/optimization/point.h"
@@ -17,6 +15,9 @@
 #include "drake/solvers/gurobi_solver.h"
 #include "drake/solvers/mathematical_program_result.h"
 #include "drake/solvers/solver_interface.h"
+
+#include "types.hpp"
+
 
 using drake::geometry::optimization::Point;
 using drake::solvers::SolverOptions;
@@ -68,11 +69,11 @@ public:
 
     void setRoundingStrategy(std::vector<RoundingFunction_t> roundingFunctions);
 
-    void resetGraph(std::optional<Vertices> vertices=std::nullopt);
+    void resetGraph(std::optional<Vertices> vertices = std::nullopt);
 
     // void visualizeGraph(std::string file_type);
 
-    solveGCSResult solveGCS(bool rounding, bool preprocessing, bool verbose);
+    SolveGCSResult solveGCS(bool rounding, bool preprocessing, bool verbose = false);
 
     void setPaperOptions();
 };
