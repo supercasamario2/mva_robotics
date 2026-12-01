@@ -55,6 +55,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 ENV CMAKE_PREFIX_PATH="/opt/drake:/opt/venv/lib/python3.12/site-packages/cmeel.prefix"
+ENV PYTHONPATH="/opt/drake/lib/python3.12/site-packages:/app/build"
 
 COPY . .
 
